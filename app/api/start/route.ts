@@ -23,6 +23,7 @@ export async function POST(req: Request) {
   if (pid) return Response.json({ error: "A run is already going." }, { status: 409 });
   if (!fs.existsSync(path.resolve(SESSION_DIR, "preferences.json"))) return Response.json({ error: "Add a resume first." }, { status: 400 });
   addAnswers(answers);
+  fs.mkdirSync(path.resolve(config.dataDir), { recursive: true }); // first run on a fresh clone
   fs.rmSync(path.resolve(config.dataDir, "demo-result.json"), { force: true });
   const log = fs.openSync(path.resolve(config.dataDir, "demo-run.log"), "w");
   const child = spawn("bash", ["scripts/demo.sh", "2"], { detached: true, stdio: ["ignore", log, log], env: { ...process.env, DEMO_PROFILE_DIR: SESSION_DIR, LIVE_SUBMIT: "0" } });
