@@ -1,5 +1,9 @@
 # Groundwork
 
+[![One-minute demo: Groundwork reads a resume, searches LinkedIn, fills in an application, then does better the second time](docs/demo.gif)](docs/demo.mp4)
+
+*A real run cut to one minute, with a made-up PhD student. Sped-up parts are labelled, the job was chosen in advance, and nothing was submitted. [Watch it in full quality](docs/demo.mp4).*
+
 A job-hunting agent that can't lie for you and can't act past your rules.
 
 You give it your resume and what you're looking for. Every minute it spends one cycle on LinkedIn, a separate
