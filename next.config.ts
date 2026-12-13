@@ -5,6 +5,7 @@ const config: NextConfig = {
   serverExternalPackages: ["@traceroot-ai/traceroot", "notte-sdk"],
   // Don't write AGENTS.md into the repo on `next dev`.
   agentRules: false,
+  devIndicators: false,
   experimental: { agentUpgrade: false },
 };
 

@@ -22,7 +22,12 @@ export async function GET() {
       rounds: (e.rounds as Round[]).map((r) => ({ round: r.round, train: r.train, heldout: r.heldout, newLessons: r.newLessons, lessons: r.lessonsAtStart.length })),
     };
   } catch {}
+  let demo: unknown;
+  try { demo = JSON.parse(fs.readFileSync(path.resolve(config.dataDir, "demo-result.json"), "utf8")); } catch {}
   return Response.json({
+    demo,
+    // The text thread with the user during this run, shown beside the browser.
+    texts: db.loop.startedAt ? db.messages.filter((m) => m.channel === "photon" && m.at >= db.loop.startedAt!).slice(-8).map((m) => ({ at: m.at, from: m.direction === "out" ? "agent" : "you", text: m.text, sent: !m.mocked })) : [],
     now: new Date().toISOString(),
     budgetSec: 60,
     searchBudgetSec: SEARCH_BUDGET_MS / 1000,

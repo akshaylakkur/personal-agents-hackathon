@@ -112,18 +112,18 @@ export async function runCycle(sessionId: string, profile: Profile, n: number): 
 /** 2: Apply leads to a form the agent can read and fill. 0: a site that wants an account first. 1: unknown. */
 export function fillable(p: { applyUrl?: string }): number {
   if (!p.applyUrl) return 1;
-  if (/greenhouse\.io|lever\.co|ashbyhq\.com|[?&]gh_jid=/.test(p.applyUrl)) return 2;
+  if (/greenhouse\.io|jobs\.lever\.co|ashbyhq\.com/.test(p.applyUrl)) return 2;
   return /myworkdayjobs|workday|icims|taleo|metacareers|recruitics|oraclecloud|successfactors/.test(p.applyUrl) ? 0 : 1;
 }
 
 /** Write a grounded application for the best suitable posting of a cycle. Never sends anything. */
-export async function draftBest(cycle: Cycle, profile: Profile): Promise<SavedDraft | undefined> {
-  const drafted = new Set(read().drafts.map((d) => d.posting.id));
+export async function draftBest(cycle: Pick<Cycle, "id" | "n" | "visited">, profile: Profile, again = false): Promise<SavedDraft | undefined> {
+  const drafted = new Set(again ? [] : read().drafts.map((d) => d.posting.id));
   // Prefer what the reviewer called suitable; fall back to the agent's own eligible picks.
   const pool = cycle.visited.filter((v) => !drafted.has(v.posting.id) && (v.judge ? v.judge.suitable : v.eligible)).sort((a, b) => fillable(b.posting) - fillable(a.posting) || b.fit - a.fit);
   let best = pool[0];
   let res: Awaited<ReturnType<typeof draftApplication>> | undefined;
-  for (const candidate of pool.slice(0, 2)) {
+  for (const candidate of pool.slice(0, 3)) {
     emit("draft", `Drafting for ${candidate.posting.title} at ${candidate.posting.company}...`, cycle.n);
     const r = await draftApplication(candidate.posting, profile, draftingLessons());
     if (r.draft.apply) { best = candidate; res = r; break; }
@@ -141,7 +141,7 @@ export async function draftBest(cycle: Cycle, profile: Profile): Promise<SavedDr
     ? `Draft ready for ${best.posting.company}: ${claims} claims, all traced to your resume${res.repaired ? " after one repair" : ""}.${quality ? ` Reviewer score ${judgeAverage(quality).toFixed(1)}/5.` : ""}`
     : `Draft for ${best.posting.company} BLOCKED: ${res.final.grounding.unsupported.length} claim(s) not in your resume.`, cycle.n);
   await sendPhoton(res.sendable
-    ? `Draft ready for ${best.posting.title} at ${best.posting.company}. All ${claims} claims trace to your resume. Text "apply" and I'll fill in the form, then ask before I submit.`
+    ? `Draft ready for ${best.posting.title} at ${best.posting.company}. All ${claims} claims trace to your resume. ${process.env.DEMO_FRESH === "1" ? "I'll fill in the form next and stop before Submit." : "Text \"apply\" and I'll fill in the form, then ask before I submit."}`
     : `I wrote a draft for ${best.posting.company} but blocked it: ${res.final.grounding.unsupported.length} claim(s) weren't in your resume.`);
   if (quality && judgeAverage(quality) < 4.2) {
     const learned = await lessonsFromCritiques([{ posting: best.posting.title, coverNote: res.draft.coverNote, outreach: res.draft.outreach,

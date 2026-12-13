@@ -29,19 +29,24 @@ async function js<T>(sessionId: string, code: string): Promise<T | undefined> {
 // ---------- the visible cursor ----------
 
 // Creates the cursor once per page. It ignores the mouse itself, so it can never block a click.
-const CURSOR_SETUP = `let c = document.getElementById('gw-cursor');
+const CURSOR_SETUP = `let c = window.__gwCursor || document.getElementById('gw-cursor');
   if (!c) { c = document.createElement('div'); c.id = 'gw-cursor';
     c.style.cssText = 'position:fixed;left:0;top:0;width:28px;height:28px;z-index:2147483647;pointer-events:none;transition:transform .42s cubic-bezier(.2,.7,.2,1);transform:translate(' + (innerWidth / 2) + 'px,' + (innerHeight / 2) + 'px);filter:drop-shadow(0 2px 4px rgba(0,0,0,.45))';
-    c.innerHTML = '<svg width="28" height="28" viewBox="0 0 28 28"><path d="M4 2 L4 22 L9.5 17 L13.5 26 L17 24.5 L13 15.5 L21 15.5 Z" fill="#111" stroke="#ffd84a" stroke-width="1.8" stroke-linejoin="round"/></svg><i style="position:absolute;left:-8px;top:-8px;width:24px;height:24px;border-radius:50%;border:2px solid #ffd84a;opacity:0;transform:scale(.3)"></i>';
-    document.documentElement.appendChild(c); }
+    // Built element by element: LinkedIn's security policy refuses innerHTML.
+    const ns = 'http://www.w3.org/2000/svg'; const v = document.createElementNS(ns, 'svg'); v.setAttribute('width', '28'); v.setAttribute('height', '28'); v.setAttribute('viewBox', '0 0 28 28');
+    const d = document.createElementNS(ns, 'path'); for (const [k, x] of [['d', 'M4 2 L4 22 L9.5 17 L13.5 26 L17 24.5 L13 15.5 L21 15.5 Z'], ['fill', '#111'], ['stroke', '#ffd84a'], ['stroke-width', '1.8'], ['stroke-linejoin', 'round']]) d.setAttribute(k, x); v.appendChild(d);
+    const ring = document.createElement('i'); ring.style.cssText = 'position:absolute;left:-8px;top:-8px;width:24px;height:24px;border-radius:50%;border:2px solid #ffd84a;opacity:0;transform:scale(.3)'; c.append(v, ring);
+    document.documentElement.appendChild(c); window.__gwCursor = c;
+    // Some sites redraw the whole page as they load, which removes the cursor. Put it back.
+    setInterval(() => { if (!c.isConnected) document.documentElement.appendChild(c); }, 60); }
   const go = (x, y, press) => { c.style.transform = 'translate(' + x + 'px,' + y + 'px)';
     if (press) setTimeout(() => { const r = c.querySelector('i'); r.style.transition = 'none'; r.style.opacity = '1'; r.style.transform = 'scale(.3)';
       requestAnimationFrame(() => { r.style.transition = 'all .35s ease-out'; r.style.opacity = '0'; r.style.transform = 'scale(1.5)'; }); }, 400); };`;
 
-const pointJs = (selector: string, press: boolean) => `(() => { ${CURSOR_SETUP}
+const pointJs = (selector: string, press: boolean, scroll = true) => `(() => { ${CURSOR_SETUP}
   let e = document.querySelector(${JSON.stringify(selector)}); if (!e) return { ok: false };
   let r = e.getBoundingClientRect(); for (let k = 0; k < 4 && (r.width < 4 || r.height < 4) && e.parentElement; k++) { e = e.parentElement; r = e.getBoundingClientRect(); }
-  if (r.top < 70 || r.bottom > innerHeight - 70) { e.scrollIntoView({ block: 'center', behavior: 'smooth' }); return { ok: true, scrolled: true }; }
+  if (${scroll} && (r.top < 70 || r.bottom > innerHeight - 70)) { e.scrollIntoView({ block: 'center', behavior: 'smooth' }); return { ok: true, scrolled: true }; }
   go(Math.round(r.left + Math.min(r.width / 2, 140)), Math.round(r.top + r.height / 2), ${press});
   return { ok: true, scrolled: false }; })()`;
 
@@ -50,7 +55,7 @@ export async function point(sessionId: string, selector: string, press = true): 
   if (!SHOW) return;
   const first = await js<{ ok: boolean; scrolled: boolean }>(sessionId, pointJs(selector, press));
   if (!first?.ok) return;
-  if (first.scrolled) { await sleep(480); await js(sessionId, pointJs(selector, press)); }
+  if (first.scrolled) { await sleep(480); await js(sessionId, pointJs(selector, press, false)); }
   await sleep(press ? 520 : 380);
 }
 

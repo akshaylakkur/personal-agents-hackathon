@@ -53,7 +53,7 @@ const RESULTS_JS = `(() => [...document.querySelectorAll('a.result__a')].slice(0
 // buttons are grouped under the question they belong to; a lone tick box under a question is a yes/no toggle.
 const FORM_JS = `(() => { const txt = (x) => ((x && x.innerText) || '').trim().replace(/\\s+/g, ' ');
   const own = (e) => { const l = e.id && document.querySelector('label[for="' + CSS.escape(e.id) + '"]'); return (txt(l) || e.getAttribute('aria-label') || '').trim(); };
-  const q = (e) => { let p = e; for (let k = 0; k < 6 && p; k++) { p = p.parentElement; if (!p) break; const l = p.querySelector('label, legend'); if (l && !l.contains(e) && txt(l).length > 2) return txt(l); } return ''; };
+  const q = (e) => { const lv = e.closest('.application-question, .custom-question'); if (lv) { const t = txt(lv.querySelector('.application-label, .text')).replace(/\\s*\u2731\\s*$/, ' *'); if (t.length > 1) return t; } let p = e; for (let k = 0; k < 6 && p; k++) { p = p.parentElement; if (!p) break; const l = p.querySelector('label, legend'); if (l && !l.contains(e) && txt(l).length > 2) return txt(l); } return ''; };
   const req = (e, label) => e.required || e.getAttribute('aria-required') === 'true' || /\\*$/.test(label);
   const tidy = (s) => s.replace(/\\s*\\*$/, '').slice(0, 160);
   let c = 0; const items = []; const groups = new Map(); const sets = [...document.querySelectorAll('fieldset')];
@@ -148,6 +148,7 @@ export async function readApplyUrl(sessionId: string, postingId: string): Promis
 /** Some employers show a Greenhouse form inside their own careers page. Go to the form itself, which the agent can read. */
 export function directForm(url: string): string {
   const m = /^https?:\/\/(?:www\.)?([a-z0-9-]+)\.[a-z.]+\/.*[?&]gh_jid=(\d+)/i.exec(url);
+  if (/^https?:\/\/jobs\.lever\.co\/[^/]+\/[0-9a-f-]{20,}\/?(\?.*)?$/i.test(url)) return url.replace(/\/?(\?.*)?$/, "/apply"); // Lever keeps the form one click in
   return m && !/greenhouse\.io/.test(url) ? `https://job-boards.greenhouse.io/embed/job_app?for=${m[1]}&token=${m[2]}` : url;
 }
 
@@ -165,6 +166,7 @@ export async function findEmployerForm(sessionId: string, posting: Posting): Pro
 export async function stageRealApplication(sessionId: string, posting: Posting, profile: Profile, coverNote: string, tag = posting.id, formUrl?: string): Promise<Staged | undefined> {
   return observe({ name: "apply.stage_real_form", type: "agent", metadata: { company: posting.company } }, async () => {
     let url = formUrl ?? (await viaLinkedInApply(sessionId, posting).catch(() => undefined));
+    if (!url && posting.applyUrl) { url = directForm(posting.applyUrl); emit("visit", `Going to ${posting.company}'s own application page, where the posting's Apply button leads.`); }
     if (!url) { emit("visit", `Leaving LinkedIn to find ${posting.company}'s own application form.`); url = await findEmployerForm(sessionId, posting); }
     if (!url) { emit("info", `Couldn't find ${posting.company}'s application form on the open web.`); return undefined; }
     await n().execute(sessionId, { type: "goto", url });
