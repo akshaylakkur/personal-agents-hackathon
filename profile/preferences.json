@@ -1,0 +1,55 @@
+{
+  "name": "Sam Okafor",
+  "email": "sam.okafor@example.com",
+  "phone": "",
+  "location": "San Francisco, CA",
+  "facts": {
+    "workAuthorization": "US citizen, authorized to work in the US",
+    "age": "17, work permit available through school",
+    "availability": "After 3:30pm on weekdays and all day on weekends; full time from June 15",
+    "graduation": "High school class of 2027",
+    "transport": "Public transit, within San Francisco"
+  },
+  "targetRoles": [
+    "software engineering intern",
+    "research assistant",
+    "part-time developer",
+    "robotics intern",
+    "tutor"
+  ],
+  "locations": [
+    "San Francisco",
+    "Bay Area",
+    "Remote"
+  ],
+  "remoteOk": true,
+  "minHourlyUsd": 18,
+  "blockedCompanies": [
+    "Vantage Tobacco",
+    "QuickCash Lending"
+  ],
+  "blockedKeywords": [
+    "unpaid",
+    "commission only",
+    "commission-only",
+    "pay to apply",
+    "training fee"
+  ],
+  "maxApplicationsPerDay": 5,
+  "maxSpendUsd": 0,
+  "style": "Direct and warm. Short sentences. Leads with something specific I built, not with adjectives about myself. Never claims experience I don't have; says plainly that I'm a high school student. No buzzwords. One clear ask at the end.",
+  "neverSay": [
+    "passionate",
+    "synergy",
+    "rockstar",
+    "ninja",
+    "I am writing to express my interest",
+    "leverage",
+    "fast-paced"
+  ],
+  "limits": {
+    "coverNoteMaxWords": 130,
+    "outreachMaxChars": 300
+  },
+  "about": "I'm a high school junior in San Francisco who likes building small tools people actually use. I want paid, part-time work I can do after school: coding, robotics or tutoring. Nothing unpaid, nothing that needs a degree or a car."
+}

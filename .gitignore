@@ -1,0 +1,31 @@
+# secrets
+.env
+.env.*
+!.env.example
+.photon/
+.traceroot/
+.smol/
+
+# dependencies and build output
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+dist/
+.state/
+
+# reference repos cloned for the hackathon (not our code)
+reference/
+
+# hackathon materials
+compmaterials/
+
+.DS_Store
+PersonalInfo/
+.next/
+.data/
+next-env.d.ts
+tsconfig.tsbuildinfo
+artifacts/
+*.log
+eval/results/

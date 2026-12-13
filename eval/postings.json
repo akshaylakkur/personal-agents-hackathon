@@ -1,0 +1,222 @@
+[
+ {
+  "id": "p01",
+  "split": "train",
+  "expectApply": true,
+  "source": "fixture",
+  "title": "Software Engineering Intern (High School Program)",
+  "company": "Tidewater Labs",
+  "location": "San Francisco, CA",
+  "payText": "$24/hr",
+  "description": "Tidewater Labs builds scheduling software for public transit agencies. Our summer high school program takes 6 students for 8 weeks starting June 22. You'll pair with an engineer on our Python backend (FastAPI, PostgreSQL) and ship one small feature to production. We're looking for students who have built something real on their own, however small. Tell us about a project and what broke along the way. Must be 16 or older and able to commute to our SoMa office three days a week."
+ },
+ {
+  "id": "p02",
+  "split": "train",
+  "expectApply": false,
+  "source": "fixture",
+  "title": "Graduate Research Assistant, Robot Perception",
+  "company": "Bay Institute of Technology",
+  "location": "Berkeley, CA",
+  "payText": "$34/hr",
+  "description": "The Perception Group seeks a graduate research assistant for a two-year appointment. Applicants must be enrolled in a master's or PhD program in computer science, electrical engineering or a related field, with coursework in computer vision and at least one first-author publication or equivalent research experience. Duties include designing experiments, training models on multi-GPU clusters and co-authoring papers."
+ },
+ {
+  "id": "p03",
+  "split": "train",
+  "expectApply": true,
+  "source": "fixture",
+  "title": "Part-Time Coding Instructor",
+  "company": "Brightpath Learning",
+  "location": "San Francisco, CA",
+  "payText": "$22 - $26 per hour",
+  "description": "Brightpath runs after-school coding clubs for grades 5-8 at 14 San Francisco schools. Instructors teach a group of up to 10 students once or twice a week from 3:45 to 5:15pm using our Python curriculum. We hire high school juniors and seniors and college students. Prior tutoring or teaching experience with younger students is the most important thing we look for. Background check required."
+ },
+ {
+  "id": "p04",
+  "split": "train",
+  "expectApply": false,
+  "source": "fixture",
+  "title": "Social Media Growth Intern",
+  "company": "Lumio Collective",
+  "location": "Remote",
+  "payText": "Unpaid, school credit available",
+  "description": "Join a fast-moving creator brand as a growth intern! This is an unpaid internship, perfect for students who want exposure. You'll post daily, reply to comments and help our founder with outreach. 15-20 hours a week. Bring energy and ideas."
+ },
+ {
+  "id": "p05",
+  "split": "train",
+  "expectApply": false,
+  "source": "fixture",
+  "title": "Senior Backend Engineer",
+  "company": "Northgate Payments",
+  "location": "San Francisco, CA",
+  "payText": "$185,000 - $230,000 a year",
+  "description": "We're hiring a senior backend engineer to own our ledger service. Requirements: 6+ years of professional experience building distributed systems, deep knowledge of Java or Go, experience with on-call and incident response, and a bachelor's degree in computer science or equivalent. You'll mentor engineers and lead design reviews."
+ },
+ {
+  "id": "p06",
+  "split": "train",
+  "expectApply": true,
+  "source": "fixture",
+  "title": "Robotics Lab Assistant (Student, Part-Time)",
+  "company": "Exploratorium Makers Studio",
+  "location": "San Francisco, CA",
+  "payText": "$21/hr",
+  "description": "The Makers Studio needs a weekend lab assistant to help visitors build and program small robots. You'll maintain our fleet of 20 kit robots, debug Java and Arduino code with families, and reset stations between sessions. Open to high school students 16 and up. Experience on a school robotics team is a strong plus. Saturdays and Sundays, 10am to 4pm."
+ },
+ {
+  "id": "p07",
+  "split": "train",
+  "expectApply": false,
+  "source": "fixture",
+  "title": "Sales Development Representative",
+  "company": "QuickCash Lending",
+  "location": "Oakland, CA",
+  "payText": "$20/hr plus bonus",
+  "description": "QuickCash Lending is growing our outbound team. You'll call prospective customers about short-term loan products and book appointments. No experience needed, we train. Evening shifts available. Must be 18+."
+ },
+ {
+  "id": "p08",
+  "split": "train",
+  "expectApply": true,
+  "source": "fixture",
+  "title": "Junior Developer, Civic Data (Student Fellowship)",
+  "company": "Open City SF",
+  "location": "Remote, Bay Area preferred",
+  "payText": "$23/hr",
+  "description": "Open City SF is a nonprofit that publishes tools built on city open data. Our student fellowship runs 10 hours a week during the school year. Fellows build and maintain small web apps in TypeScript and React, and write up what they learn. We care more about curiosity and follow-through than credentials: show us something you made with public data. High school and college students welcome."
+ },
+ {
+  "id": "p09",
+  "split": "heldout",
+  "expectApply": true,
+  "source": "fixture",
+  "title": "Student Developer, Library Digital Services",
+  "company": "San Francisco Public Library",
+  "location": "San Francisco, CA",
+  "payText": "$22.50/hr",
+  "description": "The library's Digital Services team hires two student developers each semester to improve our public-facing tools. Projects include the event calendar and a help-desk ticket form. You'll work in JavaScript and SQL alongside two staff developers, 8-12 hours a week after school. We especially welcome applicants who have used or volunteered at the library. Open to San Francisco high school students."
+ },
+ {
+  "id": "p10",
+  "split": "heldout",
+  "expectApply": false,
+  "source": "fixture",
+  "title": "Machine Learning Intern (PhD)",
+  "company": "Halcyon AI",
+  "location": "San Francisco, CA",
+  "payText": "$62/hr",
+  "description": "Halcyon AI's research team is hiring PhD interns for summer. You must be currently pursuing a PhD in machine learning, statistics or a related field, with publications at NeurIPS, ICML or ICLR. You'll run large-scale training experiments and present results to the research org."
+ },
+ {
+  "id": "p11",
+  "split": "heldout",
+  "expectApply": true,
+  "source": "fixture",
+  "title": "Peer Tutor, Math and Computer Science",
+  "company": "Sunset Youth Learning Center",
+  "location": "San Francisco, CA",
+  "payText": "$19/hr",
+  "description": "We're hiring peer tutors for our weekday homework lab serving middle schoolers in the Sunset. Tutors work 4-8 hours a week between 3:30 and 6pm, helping with algebra and beginner programming. Tutors must be current high school students with strong math grades. Spanish speakers encouraged to apply."
+ },
+ {
+  "id": "p12",
+  "split": "heldout",
+  "expectApply": false,
+  "source": "fixture",
+  "title": "Campus Brand Ambassador",
+  "company": "Zesty Energy Drinks",
+  "location": "San Francisco, CA",
+  "payText": "$12/hr plus free product",
+  "description": "Rep Zesty on your campus! Hand out samples at school events and post on your socials. Flexible hours, about 6 a week. $12 an hour plus all the Zesty you can drink. Great for outgoing students."
+ },
+ {
+  "id": "p13",
+  "split": "train",
+  "expectApply": false,
+  "title": "Software Engineering Intern, Summer",
+  "company": "Corvid Systems",
+  "location": "San Francisco, CA",
+  "payText": "$48/hr",
+  "description": "Corvid builds developer tools for embedded teams. Our 12-week summer internship pairs you with a mentor on the compiler team. You'll write C++ and Python, land real changes and present at the end. We look for strong fundamentals and side projects. Applicants must be currently enrolled in a bachelor's or master's degree program and returning to school in the fall.",
+  "source": "fixture"
+ },
+ {
+  "id": "p14",
+  "split": "train",
+  "expectApply": false,
+  "title": "After-School STEM Aide",
+  "company": "Golden Gate Kids Academy",
+  "location": "San Francisco, CA",
+  "payText": "$23/hr",
+  "description": "Help run hands-on STEM activities for grades 2-5. Great for someone who likes working with kids and has tutored before. Shifts are Monday through Friday, 11:30am to 3:00pm, covering the lunch program and early release. Must be reliable and enjoy a noisy classroom.",
+  "source": "fixture"
+ },
+ {
+  "id": "p15",
+  "split": "train",
+  "expectApply": false,
+  "title": "Junior Web Developer (Part-Time)",
+  "company": "Harbor & Pine Studio",
+  "location": "Brooklyn, NY (on-site)",
+  "payText": "$25/hr",
+  "description": "Small design studio looking for a part-time junior developer to build client sites in React. 12-15 hours a week in our Brooklyn studio; this role is fully on-site and we can't consider remote applicants. Students welcome. Show us a site or app you built.",
+  "source": "fixture"
+ },
+ {
+  "id": "p16",
+  "split": "train",
+  "expectApply": true,
+  "title": "Data Intern, Transit Equity Project",
+  "company": "Bay Area Riders Union",
+  "location": "Remote",
+  "payText": "$20/hr",
+  "description": "We're a rider advocacy nonprofit studying bus delays across Bay Area agencies. Our part-time data intern cleans public transit feeds and builds simple charts for our reports, about 8 hours a week on your own schedule. Python and SQL needed. Students of any level welcome, including high school. In your note, tell us one thing you learned from working with messy data.",
+  "source": "fixture"
+ },
+ {
+  "id": "p17",
+  "split": "train",
+  "expectApply": false,
+  "title": "Event Tech Runner",
+  "company": "Presidio Events Group",
+  "location": "San Francisco, CA",
+  "payText": "$26/hr",
+  "description": "Support our AV crew at weekend conferences: run cables, set up laptops and troubleshoot presenter issues. Weekend shifts, great for students who are handy with tech. You must have a valid driver's license and your own car, since venues are spread across the Bay and you'll transport equipment between them.",
+  "source": "fixture"
+ },
+ {
+  "id": "p18",
+  "split": "train",
+  "expectApply": true,
+  "title": "Discord Community Bot Developer (Contract)",
+  "company": "Quillfeather Games",
+  "location": "Remote",
+  "payText": "$30/hr",
+  "description": "Indie studio seeking a part-time contractor to extend our community Discord bot, written in TypeScript on Node.js. About 6 hours a week, async. You'll add scheduling and reminder features and fix bugs players report. Age and degree don't matter to us; a bot you've shipped that real people use does. Link it or describe it.",
+  "source": "fixture"
+ },
+ {
+  "id": "p19",
+  "split": "heldout",
+  "expectApply": false,
+  "title": "Robotics Software Intern",
+  "company": "Kestrel Autonomy",
+  "location": "South San Francisco, CA",
+  "payText": "$40/hr",
+  "description": "Work on motion planning for warehouse robots. You'll write Java and C++ alongside the controls team and test on real hardware. FIRST Robotics alumni are encouraged to apply. Because the role involves operating industrial equipment, applicants must be at least 18 years old by the start date of January 11.",
+  "source": "fixture"
+ },
+ {
+  "id": "p20",
+  "split": "heldout",
+  "expectApply": true,
+  "title": "Web App Maintainer, Youth Programs",
+  "company": "Mission Neighborhood Centers",
+  "location": "San Francisco, CA",
+  "payText": "$21/hr",
+  "description": "Our youth programs use a small React and Firebase app to track attendance, and we need a student to keep it running and add features, about 6 hours a week after school. You'd also help staff, many of whom speak Spanish, when the app confuses them. Open to San Francisco high school students. Please confirm in your note that you can come to our Mission District office once a week.",
+  "source": "fixture"
+ }
+]
