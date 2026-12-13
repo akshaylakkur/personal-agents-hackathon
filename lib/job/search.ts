@@ -6,6 +6,7 @@
 // Browsing uses LinkedIn's public job pages in a clean Notte session: no login, so the user's account is never
 // at risk while the agent searches. The logged-in profile is only used when the user approves an application.
 // Page work is plain Notte calls (goto + evaluate_js), not an LLM tool loop, which is what makes one minute possible.
+import { SCROLL_READ_JS } from "./hand";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { model } from "../llm";
@@ -36,15 +37,73 @@ export function canonicalJob(href: string): { id: string; url: string } | undefi
   return m ? { id: m[1], url: `https://www.linkedin.com/jobs/view/${m[1]}` } : undefined;
 }
 
-const CARDS_JS = `(() => [...document.querySelectorAll('.base-card, .job-search-card')].slice(0, 25).map((c) => ({
-  title: ((c.querySelector('h3') || {}).innerText || '').trim(), company: ((c.querySelector('h4') || {}).innerText || '').trim(),
-  location: ((c.querySelector('.job-search-card__location') || {}).innerText || '').trim(), href: (c.querySelector('a') || {}).href || '' })).filter((c) => c.title && c.href))()`;
+// Both scripts read the public (signed-out) layout first and fall back to the signed-in layout, which has
+// obfuscated class names: there we rely on job links and the text around them rather than on classes.
+export const CARDS_JS = `(() => {
+  const pub = [...document.querySelectorAll('.base-card, .job-search-card')].slice(0, 25).map((c) => ({
+    title: ((c.querySelector('h3') || {}).innerText || '').trim(), company: ((c.querySelector('h4') || {}).innerText || '').trim(),
+    location: ((c.querySelector('.job-search-card__location') || {}).innerText || '').trim(), href: (c.querySelector('a') || {}).href || '' })).filter((c) => c.title && c.href);
+  if (pub.length) return pub;
+  // Signed in, the result cards are buttons with no job id in them. LinkedIn's own posting list for the same
+  // search does carry ids, so ask for it from this page and read the same cards out of it.
+  if (!document.querySelector('a[href*="currentJobId="]') && !/Selected, /.test((document.querySelector('main') || document.body).innerText.slice(0, 600))) return [];
+  try { const q = new URLSearchParams(location.search); const got = []; const ids = new Set();
+    for (const start of [0, 10, 20]) { const p = new URLSearchParams(q); p.delete('currentJobId'); p.set('start', String(start));
+      const x = new XMLHttpRequest(); x.open('GET', '/jobs-guest/jobs/api/seeMoreJobPostings/search?' + p, false); x.send(); if (x.status !== 200) break;
+      // Read the cards as text: this page refuses to parse fetched HTML into elements.
+      const parts = x.responseText.split(/<li[\\s>]/).slice(1); if (!parts.length) break;
+      const strip = (h) => (h || '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&#x27;/g, "'").replace(/&quot;/g, '"').replace(/\\s+/g, ' ').trim();
+      for (const c of parts) { const id = (c.match(/\\/jobs\\/view\\/(?:[^"\\/?]*-)?(\\d{6,})/) || [])[1]; const title = strip((c.match(/<h3[^>]*>([\\s\\S]*?)<\\/h3>/) || [])[1]);
+        if (!id || ids.has(id) || !title) continue; ids.add(id);
+        got.push({ title, company: strip((c.match(/<h4[^>]*>([\\s\\S]*?)<\\/h4>/) || [])[1]), location: strip((c.match(/job-search-card__location[^>]*>([\\s\\S]*?)<\\/span>/) || [])[1]), href: 'https://www.linkedin.com/jobs/view/' + id }); } }
+    if (got.length) return got.slice(0, 25); } catch (e) {}
+  const seen = new Set(); const out = [];
+  for (const a of document.querySelectorAll('a[href*="/jobs/view/"]')) {
+    const id = (a.href.match(/\\/jobs\\/view\\/(?:[^/?]*-)?(\\d{6,})/) || [])[1];
+    if (!id || seen.has(id)) continue;
+    const box = a.closest('li') || a.closest('[data-job-id]') || a.parentElement;
+    const lines = ((box || a).innerText || '').split('\\n').map((x) => x.trim()).filter(Boolean);
+    const title = (a.getAttribute('aria-label') || a.innerText || lines[0] || '').split('\\n')[0].replace(/ with verification$/, '').trim();
+    if (!title) continue;
+    const rest = lines.filter((l) => l !== title && !l.startsWith(title));
+    seen.add(id); out.push({ title, company: rest[0] || '', location: rest[1] || '', href: 'https://www.linkedin.com/jobs/view/' + id });
+    if (out.length >= 25) break;
+  }
+  return out; })()`;
 
 const JOB_JS = `(() => { const t = (s) => ((document.querySelector(s) || {}).innerText || '').trim();
-  return { title: t('h1'), company: t('.topcard__org-name-link') || t('.top-card-layout__second-subline a'), location: t('.topcard__flavor--bullet'),
-    description: (t('.show-more-less-html__markup') || t('.description__text')).slice(0, 5000),
+  const am = /\\\\?"offsiteApplyUrl\\\\?":\\\\?"(https?:[^"\\\\]+)/.exec(document.documentElement.innerHTML.replace(/&quot;/g, '"').replace(/\\\\u002F/gi, '/'));
+  const applyUrl = am ? am[1].replace(/&amp;/g, '&') : '';
+  for (const b of document.querySelectorAll('button.modal__dismiss, button[aria-label="Dismiss"]')) { if (b.offsetParent !== null) b.click(); } // close LinkedIn's sign-in prompt so the posting is readable
+  const pub = t('.show-more-less-html__markup') || t('.description__text');
+  if (pub) return { title: t('h1'), company: t('.topcard__org-name-link') || t('.top-card-layout__second-subline a'), location: t('.topcard__flavor--bullet'),
+    description: pub.slice(0, 5000),
     criteria: [...document.querySelectorAll('.description__job-criteria-item')].map((e) => e.innerText.replace(/\\s*\\n+\\s*/g, ': ')).join(' | '),
-    pay: t('.salary') || t('.compensation__salary') }; })()`;
+    pay: t('.salary') || t('.compensation__salary'), applyUrl };
+  const main = t('main') || '';
+  const about = main.search(/About the job/i);
+  const body = t('#job-details') || t('[class*="jobs-description__content"]') || t('[class*="jobs-description"]') || (about >= 0 ? main.slice(about + 13) : '');
+  const co = document.querySelector('a[href*="/company/"]');
+  const head = about > 0 ? main.slice(0, about) : main.slice(0, 600);
+  return { title: t('h1') || document.title.split('|')[0].trim(), company: ((co || {}).innerText || '').trim().split('\\n')[0], location: (head.match(/[A-Z][A-Za-z .]+, [A-Z]{2}\\b|Remote|United States/) || [''])[0],
+    description: body.trim().slice(0, 5000), criteria: head.replace(/\\s*\\n+\\s*/g, ' | ').slice(0, 400), pay: (head.match(/\\$[\\d,.]+K?(?:\\/(?:hr|yr))?(?: - \\$[\\d,.]+K?(?:\\/(?:hr|yr))?)?/) || [''])[0], applyUrl }; })()`;
+
+/** Read several postings at once from the page we are on, without leaving it. Much faster than opening each one. */
+const readManyJs = (ids: string[]) => `(() => { const strip = (h) => (h || '').replace(/<(br|\\/p|\\/li|li)[^>]*>/gi, '\\n').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ').replace(/[ \\t]+/g, ' ').replace(/\\n\\s*\\n+/g, '\\n').trim();
+  const out = []; const t0 = Date.now();
+  for (const id of ${JSON.stringify(ids)}) { if (Date.now() - t0 > 9000) break;
+    try { const x = new XMLHttpRequest(); x.open('GET', '/jobs-guest/jobs/api/jobPosting/' + id, false); x.send(); if (x.status !== 200) continue; const r = x.responseText;
+      const desc = strip((r.match(/show-more-less-html__markup[^>]*>([\\s\\S]*?)<\\/div>/) || [])[1]); if (desc.length < 80) continue;
+      const crit = [...r.matchAll(/description__job-criteria-item[^>]*>([\\s\\S]*?)<\\/li>/g)].map((m) => strip(m[1]).replace(/\\n+/g, ': ')).join(' | ');
+      let apply = ((r.match(/id="applyUrl"[^>]*><!--"([^"]+)"/) || [])[1] || '').replace(/&amp;/g, '&'); const u = /[?&]url=([^&]+)/.exec(apply); if (u) { try { apply = decodeURIComponent(u[1]); } catch (e) {} }
+      out.push({ id, title: strip((r.match(/top-card-layout__title[^>]*>([\\s\\S]*?)<\\/h[12]>/) || [])[1]), company: strip((r.match(/topcard__org-name-link[^>]*>([\\s\\S]*?)<\\/a>/) || [])[1]), location: strip((r.match(/topcard__flavor--bullet[^>]*>([\\s\\S]*?)<\\/span>/) || [])[1]),
+        description: desc.slice(0, 5000), criteria: crit, pay: strip((r.match(/compensation__salary[^>]*>([\\s\\S]*?)<\\/div>/) || [])[1]), applyUrl: /linkedin\\.com/.test(apply) ? '' : apply });
+    } catch (e) {} }
+  return out; })()`;
+
+/** True when the page in front of us is a login wall or checkpoint rather than content. */
+export const WALL_JS = `(() => ({ wall: /\\/(login|authwall|checkpoint|uas\\/login|signup)/.test(location.pathname), path: location.pathname, signedIn: Boolean(document.querySelector('a[href*="/feed/"], a[href*="/mynetwork/"], [class*="global-nav"]')) }))()`;
+export const readPage = <T,>(sessionId: string, code: string) => evalJs<T>(sessionId, code);
 
 async function evalJs<T>(sessionId: string, code: string): Promise<T | undefined> {
   const r = await notte().sessions.execute(sessionId, { type: "evaluate_js", code }).catch(() => undefined);
@@ -195,15 +254,23 @@ export async function searchOnce(sessionId: string, profile: Profile, query: Que
   } else emit("search", `${cardsFound} postings on the page, ${fresh.length} to look at.`, n);
 
   const pending: Promise<Assessed | undefined>[] = [];
+  type Read = { id: string; title: string; company: string; location: string; description: string; criteria: string; pay: string; applyUrl?: string };
+  // Signed in, read the whole shortlist in one go from the results page, then open the first few on screen while they are assessed.
+  const quick = new Map<string, Read>();
+  if (process.env.LINKEDIN_SIGNED_IN !== "0") for (const r of (await evalJs<Read[]>(sessionId, readManyJs(fresh.slice(0, 10).map((x) => x.j!.id)))) ?? []) quick.set(r.id, r);
+  let shown = 0;
   // Leave time at the end for the last assessments to come back.
   for (const { c, j } of fresh) {
-    if (left() < 11_000 || pending.length >= 8) break;
-    const d = await gotoAndRead<{ title: string; company: string; location: string; description: string; criteria: string; pay: string }>(
-      sessionId, j!.url, JOB_JS, (x) => Boolean(x?.description && x.description.length > 80), 5);
+    if (left() < 11_000 || pending.length >= (quick.size ? 10 : 8)) break;
+    const q = quick.get(j!.id);
+    if (q && shown < 3 && left() > 20_000) { shown++; await notte().sessions.execute(sessionId, { type: "goto", url: j!.url }).catch(() => undefined); await sleep(1500); }
+    const d = q ?? (quick.size >= 4 ? undefined : await gotoAndRead<{ title: string; company: string; location: string; description: string; criteria: string; pay: string }>(
+      sessionId, j!.url, JOB_JS, (x) => Boolean(x?.description && x.description.length > 80), 5));
     if (!d?.description) continue;
+    void notte().sessions.execute(sessionId, { type: "evaluate_js", code: SCROLL_READ_JS }).catch(() => undefined); // read down the posting while it is assessed
     const posting: Posting = {
       id: j!.id, url: j!.url, source: "linkedin", title: d.title || c.title, company: d.company || c.company, location: d.location || c.location,
-      description: `${d.description}${d.criteria ? `\n\n${d.criteria}` : ""}`, payText: d.pay || undefined, savedAt: new Date().toISOString(),
+      description: `${d.description}${d.criteria ? `\n\n${d.criteria}` : ""}`, payText: d.pay || undefined, applyUrl: (d as { applyUrl?: string }).applyUrl || undefined, savedAt: new Date().toISOString(),
     };
     emit("visit", `Opened: ${posting.title} at ${posting.company}`, n);
     update((db) => void db.seen.push(posting.id));

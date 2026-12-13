@@ -67,6 +67,8 @@ p { margin: 0; }
 .feed div:first-child { color: var(--ink); font-weight: 500; }
 .feed em { font-style: normal; font-weight: 600; color: var(--ink-2); }
 .feed .lesson em, .feed .judge em { color: var(--signal); }
+.feed .text em { color: var(--yes); }
+.feed .text span { color: var(--ink); }
 .feed .error em, .feed .gate em { color: var(--no); }
 .feed span { overflow: hidden; text-overflow: ellipsis; }
 

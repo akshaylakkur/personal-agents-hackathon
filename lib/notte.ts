@@ -51,7 +51,7 @@ export async function ensureProfile(userId = "me"): Promise<string> {
 const base = () => ({
   viewport_width: config.notte.viewport.width,
   viewport_height: config.notte.viewport.height,
-  solve_captchas: true,
+  solve_captchas: false, // the agent never solves captchas; it stops and hands the browser to the person
 });
 
 /**

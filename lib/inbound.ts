@@ -3,7 +3,10 @@
 //   "apply"                fill in the application with the latest grounded draft (holds for a yes before submitting)
 //   "yes" / "no 3fa9c1"    answer the pending approval
 //   "status"               what happened last
-//   anything else          feedback: becomes a standing lesson for the writer or the search
+//   "feedback: ..."        becomes a standing lesson for the writer or the search
+import fs from "node:fs";
+import path from "node:path";
+import { config } from "./config";
 import { read, emit } from "./store";
 import { decide } from "./trust/approvals";
 import { parseApprovalReply } from "./adapters/webhooks";
@@ -42,7 +45,21 @@ export async function handleInboundText(text: string, by: string): Promise<strin
     background(applyWithDraft(d.id));
     return `Filling in the application for ${d.posting.title} at ${d.posting.company}. I'll ask before I submit.`;
   }
-  const lesson = await lessonFromUser(t.slice(0, 500));
-  emit("lesson", `From you: ${lesson}`);
-  return `Got it. From now on: ${lesson}`;
+  const fact = t.match(/^fact\s*[:,-]?\s*(.+)/is);
+  if (fact) {
+    // A fact about the user, in their own words. Saved to their private profile so every later form can use it.
+    const file = path.resolve(config.job.profileDir, "preferences.json");
+    const prefs = JSON.parse(fs.readFileSync(file, "utf8"));
+    prefs.facts[`told-${Date.now()}`] = fact[1].trim().slice(0, 300);
+    fs.writeFileSync(file, JSON.stringify(prefs, null, 2));
+    emit("lesson", `New fact from you: ${fact[1].trim().slice(0, 120)}`);
+    return "Saved. I'll use that on every application from now on.";
+  }
+  const fb = t.match(/^feedback\s*[:,-]?\s*(.+)/is);
+  if (fb) {
+    const lesson = await lessonFromUser(fb[1].slice(0, 500));
+    emit("lesson", `From you: ${lesson}`);
+    return `Got it. From now on: ${lesson}`;
+  }
+  return 'Text me "find jobs", "apply", "status", yes or no to an approval, "fact: ..." to tell me something about you, or "feedback: ..." to change how I work.';
 }

@@ -6,6 +6,8 @@ export type Posting = {
   company: string;
   location?: string;
   url?: string;
+  /** Where LinkedIn's Apply button leads (the employer's own site), when the signed-in page shows it. */
+  applyUrl?: string;
   description: string;
   /** Pay as written in the posting, e.g. "$22/hr" or "$60,000 - $70,000 a year". */
   payText?: string;

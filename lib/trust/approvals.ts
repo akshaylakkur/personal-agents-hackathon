@@ -45,10 +45,9 @@ export async function requestApproval(input: ApprovalInput, opts: { waitMs?: num
   update((db) => void db.approvals.push(approval));
   if (approval.status === "denied") return approval;
 
-  const short = approval.id.slice(-6);
   await notify(
     `${input.action} to ${input.payee}? Cost: $${input.amountUsd.toFixed(2)}.\n${input.reason}\n` +
-      `Reply "yes ${short}" or "no ${short}", or open ${config.appUrl}`,
+      `Reply yes or no.`,
   );
 
   const deadline = Date.now() + (opts.waitMs ?? config.trust.approvalTimeoutSec * 1000);

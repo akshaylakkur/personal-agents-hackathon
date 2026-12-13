@@ -61,3 +61,29 @@ Rewrite it as one short standing instruction for the writer ("Always...", "Never
   addLessons([output.lesson], "user");
   return output.lesson;
 }
+
+// Form filling learns too: what the reviewer struck or the form rejected becomes a lesson for the next form.
+export const FORMS = "forms";
+export function formLessons(): string[] {
+  return read().lessons.filter((l) => l.choreId === FORMS).slice(-MAX).map((l) => l.text);
+}
+export async function lessonsFromForm(problems: { question: string; answer?: string; why: string }[], from: string): Promise<string[]> {
+  if (!problems.length) return [];
+  return observe({ name: "lessons.from_form", type: "agent" }, async () => {
+    const { output } = await generateText({
+      model: model(config.llm.judgeModel),
+      output: Output.object({ schema: z.object({ lessons: z.array(z.string()).max(3) }) }),
+      prompt: `An agent filled in a job application form for a person. These answers were struck by a reviewer or rejected by the form:
+${problems.map((p) => `- Question: "${p.question}" | Agent's answer: "${p.answer ?? ""}" | Problem: ${p.why}`).join("\n")}
+
+Existing lessons (do not repeat): ${JSON.stringify(formLessons())}
+
+Write up to 3 NEW lessons that would get these right on the NEXT form. One imperative sentence each, general to any employer
+(never name a company). Say how to reason from the person's stated facts to the form's options (for example: pick the option
+whose range contains the stated date; a stated fact settles its plain consequences). Never tell the agent to guess, to answer
+demographic questions, or to state anything the profile does not support. Return [] if nothing new.`,
+    });
+    update((db) => { for (const text of output.lessons) db.lessons.push({ choreId: FORMS, text, fromRunId: from, at: now() }); });
+    return output.lessons;
+  });
+}

@@ -28,6 +28,7 @@ export async function GET() {
     searchBudgetSec: SEARCH_BUDGET_MS / 1000,
     liveSubmit: config.job.liveSubmit,
     loop: db.loop,
+    view: config.notte.viewport,
     cycles: db.cycles.slice(-12).map((c) => ({ ...c, visited: c.visited.map((v) => ({ ...v, posting: { ...v.posting, description: undefined } })) })),
     drafts: db.drafts.slice(-4).reverse().map((d) => ({ ...d, posting: { ...d.posting, description: undefined } })),
     events: db.events.slice(-14).reverse(),

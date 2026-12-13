@@ -9,7 +9,7 @@ export function proxy(req: NextRequest) {
   // controls and the user's profile stay on this machine.
   const host = (req.headers.get("host") ?? "").split(":")[0];
   const local = host === "localhost" || host === "127.0.0.1" || host === "[::1]";
-  if (!local && !path.startsWith("/portal") && !path.startsWith("/api/portal") && !path.startsWith("/api/photon/")) return new NextResponse("Not found", { status: 404 });
+  if (!local && !path.startsWith("/portal") && !path.startsWith("/api/portal")) return new NextResponse("Not found", { status: 404 });
   if (!token || path.startsWith("/api/photon/") || path.startsWith("/api/primitive/")) return NextResponse.next();
   if (req.nextUrl.searchParams.get("token") === token) {
     const res = NextResponse.redirect(new URL(path, req.url));

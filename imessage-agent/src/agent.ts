@@ -1,6 +1,4 @@
-import fs from "node:fs/promises";
 import path from "node:path";
-import { ApiError, Photon } from "@photon-ai/api";
 import { io } from "socket.io-client";
 import { loadCursor, saveCursor } from "./cursor.ts";
 import { allowedMessage, type AllowedMessage } from "./filter.ts";
@@ -24,68 +22,19 @@ const allow = {
   testSender: required("PHOTON_TEST_SENDER"),
 };
 
-const photon = new Photon({
-  headers: { Authorization: `Bearer ${apiKey}`, "Photon-Version": API_VERSION },
-});
-
-// The agent itself runs in the app next door (http://localhost:3000). This listener only carries text both ways,
-// so the Photon key stays here and never enters the agent's machine.
+// The agent runs in the app next door (http://localhost:3000). This listener holds the event stream open and
+// hands each allowlisted text to it; the app replies into the same conversation and sends its own updates.
 const APP = process.env.APP_URL ?? "http://localhost:3000";
-const OUTBOX = path.join(import.meta.dirname, "..", "..", ".data", "db.json");
-let lastSpace: { spaceId: string; agentId: string } | undefined;
-const startedAt = new Date().toISOString();
-const forwarded = new Set<string>();
-
-async function ask(text: string): Promise<string> {
-  try {
-    const res = await fetch(`${APP}/api/text`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
-    return ((await res.json()) as { reply?: string }).reply ?? "Something went wrong on my side.";
-  } catch {
-    return "I can't reach the agent right now. Is the app running?";
-  }
-}
-
-// Things the agent wants to tell you unprompted (approval requests, results) are queued in the app's store.
-async function forwardOutbox(): Promise<void> {
-  if (!lastSpace) return;
-  let out: { id: string; channel: string; direction: string; text: string; at: string }[] = [];
-  try {
-    out = JSON.parse(await fs.readFile(OUTBOX, "utf8")).messages ?? [];
-  } catch {
-    return;
-  }
-  for (const m of out) {
-    if (m.channel !== "photon" || m.direction !== "out" || m.at < startedAt || forwarded.has(m.id)) continue;
-    forwarded.add(m.id);
-    await photon.projects
-      .sendMessage({ path: { id: projectId }, headers: { idempotencyKey: `out:${m.id}` }, body: { spaceId: lastSpace.spaceId, senderId: lastSpace.agentId, content: { type: "text", format: "plain", text: m.text } } })
-      .catch((e) => console.error(`Outbox send failed: ${e instanceof ApiError ? e.status : "unknown"}`));
-  }
-}
-setInterval(() => void forwardOutbox(), 1500).unref();
 
 async function reply(message: AllowedMessage): Promise<void> {
-  lastSpace = { spaceId: message.spaceId, agentId: message.agentId };
-  const answer = await ask(message.text);
-  try {
-    const sent = await photon.projects.sendMessage({
-      path: { id: projectId },
-      headers: { idempotencyKey: `reply:${message.id}` },
-      body: {
-        spaceId: message.spaceId,
-        senderId: message.agentId,
-        parentMessageId: message.id,
-        content: { type: "text", format: "plain", text: answer },
-      },
-    });
-    console.log(`Reply accepted: in=${message.id} out=${sent.id} line=${message.lineType}`);
-  } catch (error) {
-    if (!(error instanceof ApiError)) throw error;
-    console.error(`Reply failed: in=${message.id} status=${error.status} request=${error.requestId ?? "unknown"}`);
-    // A rejected message can't succeed on replay, so skip it. Retry auth, rate-limit and server errors.
-    const skip = error.status >= 400 && error.status < 500 && ![401, 403, 408, 429].includes(error.status);
-    if (!skip) throw error;
-  }
+  const res = await fetch(`${APP}/api/text`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: message.text, spaceId: message.spaceId, agentId: message.agentId, messageId: message.id }),
+  });
+  // A 4xx can't succeed on replay; anything else (app down, 5xx) throws so the event is retried from the cursor.
+  if (!res.ok && res.status >= 500) throw new Error(`app answered ${res.status}`);
+  console.log(`Handled: in=${message.id} line=${message.lineType} app=${res.status}`);
 }
 
 const cursorFile = path.join(import.meta.dirname, "..", ".state", `${projectId}.json`);
