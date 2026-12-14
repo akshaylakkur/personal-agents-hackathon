@@ -14,7 +14,8 @@ import { sendPhoton } from "../adapters/photon";
 import { initTracing, observe, updateCurrentTrace, getCurrentTraceId, flushTraces } from "../tracing";
 import { read, update, id, now, emit, type Cycle, type Assessed, type SavedDraft } from "../store";
 import { loadProfile, profileText } from "./profile";
-import { planQuery, searchOnce, searchLessons, SEARCH } from "./search";
+import { planQuery, searchOnce, searchLessons, fillable, SEARCH } from "./search";
+export { fillable } from "./search";
 import { draftApplication } from "./draft";
 import { draftingLessons, lessonsFromCritiques } from "./lessons";
 import { judgeDraft, judgeAverage } from "./judge";
@@ -26,7 +27,7 @@ export const SEARCH_BUDGET_MS = Number(process.env.SEARCH_BUDGET_MS ?? 45_000);
 const gradeSchema = z.object({
   verdicts: z.array(z.object({ postingId: z.string(), suitable: z.boolean(), reason: z.string().describe("At most 12 words.") })),
   critique: z.string().describe("At most 45 words: what kind of postings this search surfaced, and the main thing wrong with them."),
-  lessons: z.array(z.string()).max(2).describe("New standing instructions for the next search and for judging eligibility. General, no company names."),
+  lessons: z.array(z.string()).max(2).describe("New standing instructions for the next search and for judging eligibility. At most 14 words each, plain English. General, no company names."),
 });
 
 /** Independent grading of what the search found. The judge sees the user's criteria and each posting, not the agent's reasoning. */
@@ -96,8 +97,8 @@ export async function runCycle(sessionId: string, profile: Profile, n: number): 
       });
       patch({ visited, score, critique: g.critique, newLessons: g.lessons, status: "done", endedAt: now() });
       emit("judge", `Cycle ${n}: ${suitable} of ${graded.length} opened postings suit you (${Math.round(score.precision * 100)}%). ${g.critique}`, n);
-      const picks = graded.filter((v) => v.judge?.suitable).map((v) => `${v.posting.title} at ${v.posting.company}`);
-      await sendPhoton(`Cycle ${n}: ${suitable} of ${graded.length} postings I opened suit you.${picks.length ? ` Best: ${picks.slice(0, 2).join("; ")}.` : " None fit, so I'm changing the search."}`);
+      const picks = [...new Set(graded.filter((v) => v.judge?.suitable).map((v) => `${v.posting.title} at ${v.posting.company}`))];
+      await sendPhoton(`Search ${n}: ${suitable} of ${graded.length} postings I opened suit you.${picks.length ? ` Best: ${picks.slice(0, 2).join("; ")}.` : " None fit, so I'm changing the search."}`);
       for (const l of g.lessons) emit("lesson", l, n);
       updateCurrentTrace({ metadata: { precision: score.precision, agreement: score.agreement, opened: graded.length, query: query.keywords } });
     } catch (e) {
@@ -109,13 +110,6 @@ export async function runCycle(sessionId: string, profile: Profile, n: number): 
   return read().cycles.find((c) => c.id === cycle.id)!;
 }
 
-/** 2: Apply leads to a form the agent can read and fill. 0: a site that wants an account first. 1: unknown. */
-export function fillable(p: { applyUrl?: string }): number {
-  if (!p.applyUrl) return 1;
-  if (/greenhouse\.io|jobs\.lever\.co|ashbyhq\.com/.test(p.applyUrl)) return 2;
-  return /myworkdayjobs|workday|icims|taleo|metacareers|recruitics|oraclecloud|successfactors/.test(p.applyUrl) ? 0 : 1;
-}
-
 /** Write a grounded application for the best suitable posting of a cycle. Never sends anything. */
 export async function draftBest(cycle: Pick<Cycle, "id" | "n" | "visited">, profile: Profile, again = false): Promise<SavedDraft | undefined> {
   const drafted = new Set(again ? [] : read().drafts.map((d) => d.posting.id));
@@ -124,6 +118,7 @@ export async function draftBest(cycle: Pick<Cycle, "id" | "n" | "visited">, prof
   let best = pool[0];
   let res: Awaited<ReturnType<typeof draftApplication>> | undefined;
   for (const candidate of pool.slice(0, 3)) {
+    if (!candidate.eligible && candidate.judge?.suitable) emit("judge", `I first ruled out ${candidate.posting.company}, but the reviewer disagreed: ${candidate.judge.reason}`, cycle.n);
     emit("draft", `Drafting for ${candidate.posting.title} at ${candidate.posting.company}...`, cycle.n);
     const r = await draftApplication(candidate.posting, profile, draftingLessons());
     if (r.draft.apply) { best = candidate; res = r; break; }

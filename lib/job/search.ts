@@ -271,6 +271,13 @@ const clicked = new Set<string>(); // postings already clicked through on screen
 
 export type SearchResult = { query: Query; cardsFound: number; visited: Assessed[]; fallback?: string; seconds: number };
 
+/** 2: Apply leads to a form the agent can read and fill. 0: a site that wants an account first. 1: unknown. */
+export function fillable(p: { applyUrl?: string }): number {
+  if (!p.applyUrl) return 1;
+  if (/greenhouse\.io|jobs\.lever\.co|ashbyhq\.com/.test(p.applyUrl)) return 2;
+  return /myworkdayjobs|workday|icims|taleo|metacareers|recruitics|oraclecloud|successfactors/.test(p.applyUrl) ? 0 : 1;
+}
+
 /**
  * Search until `budgetMs` runs out. Always returns at least one assessed posting if LinkedIn returned any card at all:
  * if the planned query comes back empty, it falls back to a plain query built from the user's first target role.
@@ -336,12 +343,16 @@ export async function searchOnce(sessionId: string, profile: Profile, query: Que
   type Read = { id: string; title: string; company: string; location: string; description: string; criteria: string; pay: string; applyUrl?: string };
   // Signed in, read the whole shortlist in one go from the results page, then open the first few on screen while they are assessed.
   const quick = new Map<string, Read>();
-  // In small batches: one long request can outlast the browser call that carries it.
-  if (process.env.LINKEDIN_SIGNED_IN !== "0") { const ids = fresh.slice(0, 9).map((x) => x.j!.id);
-    for (let k = 0; k < ids.length && left() > 9_000; k += 3) for (const r of (await evalJs<Read[]>(sessionId, readManyJs(ids.slice(k, k + 3)))) ?? []) quick.set(r.id, r); }
+  // In small batches: one long request can outlast the browser call that carries it. The first two always run, even when a
+  // slow page has used up the time: a search that opens nothing is worth nothing.
+  if (process.env.LINKEDIN_SIGNED_IN !== "0") { const ids = fresh.slice(0, 18).map((x) => x.j!.id);
+    for (let k = 0; k < ids.length && (k < 6 || left() > (k < 9 ? 9_000 : 13_000)); k += 3) for (const r of (await evalJs<Read[]>(sessionId, readManyJs(ids.slice(k, k + 3)))) ?? []) quick.set(r.id, r); }
+  // A job it can't apply to is no use, so after the ones opened on screen, read those with a form it can fill first.
+  const onScreen = fresh.filter(({ c }) => clicked.has(`${c.title}|${c.company}`)); const rest = fresh.filter((x) => !onScreen.includes(x));
+  fresh = [...onScreen, ...rest.sort((a, b) => Number(quick.has(b.j!.id)) - Number(quick.has(a.j!.id)) || fillable(quick.get(b.j!.id) ?? {}) - fillable(quick.get(a.j!.id) ?? {}))];
   // Leave time at the end for the last assessments to come back.
   for (const { c, j } of fresh) {
-    if ((quick.has(j!.id) ? left() < 5_000 : left() < 11_000) || pending.length >= (quick.size ? 10 : 8)) break;
+    if ((quick.has(j!.id) ? left() < 5_000 && pending.length >= 4 : left() < 11_000) || pending.length >= (quick.size ? 10 : 8)) break;
     const q = quick.get(j!.id);
     const d = q ?? (quick.size >= 3 ? undefined : await gotoAndRead<{ title: string; company: string; location: string; description: string; criteria: string; pay: string }>(
       sessionId, j!.url, JOB_JS, (x) => Boolean(x?.description && x.description.length > 80), 5));

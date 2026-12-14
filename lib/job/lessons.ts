@@ -12,8 +12,9 @@ import { read, update, now } from "../store";
 export const DRAFTING = "drafting";
 const MAX = 12;
 
-export function draftingLessons(): string[] {
-  return read().lessons.filter((l) => l.choreId === DRAFTING).slice(-MAX).map((l) => l.text);
+/** Pass a time to get only the lessons that were known before it. */
+export function draftingLessons(before?: string): string[] {
+  return read().lessons.filter((l) => l.choreId === DRAFTING && (!before || l.at < before)).slice(-MAX).map((l) => l.text);
 }
 
 export function addLessons(texts: string[], from: string) {
@@ -42,7 +43,7 @@ Existing lessons (do not repeat): ${JSON.stringify(draftingLessons())}
 
 ${evidence.map((e, i) => `--- Draft ${i + 1} (${e.posting})\nCOVER NOTE: ${e.coverNote}\nOUTREACH: ${e.outreach}\nPROBLEMS: ${e.problems.join(" | ") || "none"}\nCRITIQUE: ${e.critique ?? "none"}`).join("\n\n")}
 
-Write up to 3 NEW lessons that would fix the most common problems. Each lesson is one imperative sentence that applies to
+Write up to 3 NEW lessons that would fix the most common problems. Each lesson is one plain imperative sentence of at most 16 words that applies to
 ANY posting (never name a company, role or posting). Prefer lessons about patterns you see more than once. Return [] if nothing new.`,
     });
     addLessons(output.lessons, from);
@@ -78,7 +79,7 @@ ${problems.map((p) => `- Question: "${p.question}" | Agent's answer: "${p.answer
 
 Existing lessons (do not repeat): ${JSON.stringify(formLessons())}
 
-Write up to 3 NEW lessons that would get these right on the NEXT form. One imperative sentence each, general to any employer
+Write up to 3 NEW lessons that would get these right on the NEXT form. One plain imperative sentence of at most 16 words each, general to any employer
 (never name a company). Say how to reason from the person's stated facts to the form's options (for example: pick the option
 whose range contains the stated date; a stated fact settles its plain consequences). Never tell the agent to guess, to answer
 demographic questions, or to state anything the profile does not support. Return [] if nothing new.`,

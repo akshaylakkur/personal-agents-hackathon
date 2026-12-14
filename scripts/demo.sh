@@ -15,6 +15,6 @@ if [ -f "$DB" ]; then cp "$DB" "$BACKUP"; else rm -f "$BACKUP"; fi
 trap '[ -f "$DB" ] && cp "$DB" .data/db.phd-test.json; restore; rm -f "$LOCK"; echo "real state restored"' EXIT
 trap 'exit 1' TERM INT
 export LIVE_SUBMIT=0 SEARCH_BUDGET_MS="${SEARCH_BUDGET_MS:-52000}" OUTREACH=0 DEMO_FRESH=1 PROFILE_DIR="${DEMO_PROFILE_DIR:-PersonalInfo/test-phd}"
-# Together AI's research internship, on a plain Greenhouse form. Set DEMO_POSTING= to apply to whatever the search finds.
+# The agent applies to a job it finds. This is only the backup if none has a form it can fill (Together AI, Greenhouse).
 export DEMO_POSTING="${DEMO_POSTING-4468014291}"
 npx tsx --env-file=.env scripts/demo.ts "${1:-2}"

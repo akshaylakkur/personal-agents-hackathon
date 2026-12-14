@@ -120,7 +120,7 @@ function Result({ demo, again }: { demo: NonNullable<Live["demo"]>; again: () =>
           </section>
         ))}
       </div>
-      <p className="promise">Nothing was submitted.{demo.pinned ? ` The application was ${demo.pinned}, chosen before the run.` : ""} Demographic questions are never answered.</p>
+      <p className="promise">Nothing was submitted.{demo.pinned ? ` None of the jobs it found had a form it could fill, so it used a backup chosen before the run: ${demo.pinned}.` : ""} Demographic questions are never answered.</p>
       <button className="go" onClick={again}>Apply for someone else</button>
     </div>
   );

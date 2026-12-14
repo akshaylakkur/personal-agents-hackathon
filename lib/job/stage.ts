@@ -31,7 +31,14 @@ export type Staged = { url: string; host: string; title: string; fields: StagedF
 const ATS = /greenhouse\.io|lever\.co|ashbyhq\.com|workable\.com|smartrecruiters\.com|bamboohr\.com/;
 const AGGREGATORS = /linkedin\.|indeed\.|glassdoor\.|ziprecruiter\.|simplyhired\.|jobright\.|startup\.jobs|interninsider|lumijobs|goodinternship/;
 /** Optional self-identification questions. The agent never answers these for someone. */
-const DEMOGRAPHIC = /gender|racial|race\b|ethnic|sexual orientation|veteran|disabilit|pronoun|hispanic|transgender/i;
+const DEMOGRAPHIC = /gender|racial|race\b|ethnic|sexual orientation|veteran|disabilit|pronoun|hispanic|transgender|self[- ]?identif|communities do you (belong|identify)/i;
+// The US disability form (CC-305) asks for a date and "check one of the boxes below" without saying what it is.
+const CC305 = /^please check one of the boxes below/i;
+/** Self-identification questions are never answered, and never counted as missed. */
+export function isSelfId(label: string, allLabels: string[]): boolean {
+  const l = label.trim().replace(/[\s*:]+$/, "");
+  return DEMOGRAPHIC.test(l) || CC305.test(l) || (/^date$/i.test(l) && allLabels.some((x) => CC305.test(x.trim())));
+}
 /** Agreeing to terms is the person's act, done when they approve the submission. */
 const CONSENT = /\b(i agree|i consent|i acknowledge|i certify|privacy (policy|notice)|terms (of|and)|by checking)\b/i;
 
@@ -181,11 +188,12 @@ export async function stageRealApplication(sessionId: string, posting: Posting, 
     }
     if (!form?.items.length) { emit("info", `Opened ${new URL(url).hostname} but found no form to read.`); return undefined; }
     const items = form.items;
+    const selfId = (label: string) => isSelfId(label, items.map((x) => x.label));
     if (!(await captchaPause(sessionId, form.host))) return undefined;
     emit("visit", `Found it on ${form.host}: "${form.title}". The form asks ${items.length} questions.`);
 
     // Open each dropdown once to learn what it offers, so answers are real options rather than guesses.
-    for (const f of items.filter((x) => x.kind === "choice" && !x.native && !DEMOGRAPHIC.test(x.label))) {
+    for (const f of items.filter((x) => x.kind === "choice" && !x.native && !selfId(x.label))) {
       await point(sessionId, sel(f.i));
       await act(sessionId, { type: "click", selector: sel(f.i) });
       await sleep(350);
@@ -206,7 +214,7 @@ export async function stageRealApplication(sessionId: string, posting: Posting, 
       } catch (e) { emit("error", `Couldn't build or upload documents: ${e instanceof Error ? e.message : e}`); files.resume = files.cover = undefined; }
     }
 
-    const askable = items.filter((f) => f.kind !== "file" && !DEMOGRAPHIC.test(f.label) && !CONSENT.test(f.label));
+    const askable = items.filter((f) => f.kind !== "file" && !selfId(f.label) && !CONSENT.test(f.label));
     const today = new Date().toISOString().slice(0, 10);
     const { output } = await generateText({
       model: model(),
@@ -289,7 +297,7 @@ Give one verdict per number, with a short reason.`,
         else fields.push({ ...base, status: "needs_you", why: "Couldn't attach a file here" });
         continue;
       }
-      if (DEMOGRAPHIC.test(f.label)) { fields.push({ ...base, status: "skipped", why: "Optional self-identification. The agent never answers these for you." }); continue; }
+      if (selfId(f.label)) { fields.push({ ...base, status: "skipped", why: "Optional self-identification. The agent never answers these for you." }); continue; }
       if (CONSENT.test(f.label)) { fields.push({ ...base, status: "skipped", why: "Agreeing to terms is yours to do when you approve the submission." }); continue; }
       const a = output.answers.find((x) => x.i === f.i);
       const has = Boolean(a?.answer) || Boolean(a?.picks.length);

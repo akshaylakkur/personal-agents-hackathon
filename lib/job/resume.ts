@@ -8,6 +8,7 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { model } from "../llm";
 import { config } from "../config";
+import { draftingLessons } from "./lessons";
 import type { Posting, Profile } from "./types";
 
 type Entry = { title: string; bullets: string[] };
@@ -39,6 +40,36 @@ const pickSchema = z.object({
   why: z.string().describe("One sentence on what was put first and why, for the user"),
 });
 
+// Lessons shape the next resume for a job. The last version is kept so the change can be shown, and so that it only
+// moves where a lesson calls for it. `since` is when the current round began: a round uses lessons from earlier rounds.
+let since: string | undefined;
+export const beginRound = (at: string) => void (since = at);
+const versions = new Map<string, { sections: Section[]; changes?: string[] }>();
+/** What changed in the resume for this job since the last round. Undefined if this is its first version. */
+export const resumeChanges = (postingId: string) => versions.get(postingId)?.changes;
+
+const short = (t: string) => { const c = clean(t).split(/ \| | · |, (?=[A-Z][a-z]+ \d{4})/)[0].trim(); return c.length > 42 ? `${c.slice(0, 42).replace(/\s+\S*$/, "")}...` : c; };
+/** Compare two versions line by line. Plain code, so it can only report what is really different. */
+export function diffResume(a: Section[], b: Section[]): string[] {
+  const flat = (x: Section[]) => x.flatMap((s) => s.entries.map((e) => ({ key: `${s.heading}|${e.title}`, name: e.title ? short(e.title) : s.heading, bullets: e.bullets })));
+  const A = flat(a), B = flat(b); const out: string[] = [];
+  const added = B.filter((e) => !A.some((x) => x.key === e.key)), gone = A.filter((e) => !B.some((x) => x.key === e.key));
+  if (added.length) out.push(`added ${added.map((e) => e.name).join(", ")}`);
+  if (gone.length) out.push(`took out ${gone.map((e) => e.name).join(", ")}`);
+  if (A[0] && B[0] && A[0].key !== B[0].key) out.push(`put ${B[0].name} first`);
+  else if (a[1] && b[1] && a.map((s) => s.heading).join() !== b.map((s) => s.heading).join()) out.push(`reordered the sections: ${b.map((s) => s.heading).join(", ")}`);
+  const moved: string[] = [];
+  for (const e of B) {
+    const was = A.find((x) => x.key === e.key); if (!was) continue;
+    const plus = e.bullets.filter((x) => !was.bullets.includes(x)).length, minus = was.bullets.filter((x) => !e.bullets.includes(x)).length;
+    const lines = (n: number) => `${n} line${n > 1 ? "s" : ""}`;
+    if (plus || minus) out.push(`${[plus && `added ${lines(plus)}`, minus && `cut ${lines(minus)}`].filter(Boolean).join(" and ")} under ${e.name}`);
+    else if (e.bullets[0] !== was.bullets[0]) moved.push(e.name);
+  }
+  if (moved.length) out.push(`put a different line first under ${moved.slice(0, 2).join(" and ")}${moved.length > 2 ? ` and ${moved.length - 2} more` : ""}`);
+  return out;
+}
+
 export type BuiltFile = { name: string; path: string; kind: "resume" | "cover_letter"; summary: string };
 
 const clean = (s: string) => s.replace(/\*\*/g, "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[^\x20-\x7E -ÿ–—•]/g, "");
@@ -60,6 +91,8 @@ function writePdf(file: string, draw: (doc: PDFKit.PDFDocument) => void): Promis
 export async function buildResume(posting: Posting, profile: Profile, tag: string): Promise<BuiltFile> {
   const r = parseResume(profile.resume);
   const listing = r.sections.map((s, si) => `SECTION ${si}: ${s.heading}\n${s.entries.map((e, ei) => `  ENTRY ${ei}: ${clean(e.title)}\n${e.bullets.map((b, bi) => `    BULLET ${bi}: ${b}`).join("\n")}`).join("\n")}`).join("\n");
+  const lessons = draftingLessons(since);
+  const last = versions.get(posting.id);
   const { output } = await generateText({
     model: model(),
     output: Output.object({ schema: pickSchema }),
@@ -69,7 +102,7 @@ Put what this employer cares about most first. Keep education or school context 
 
 THE JOB: ${posting.title} at ${posting.company}
 ${posting.description.slice(0, 3000)}
-
+${lessons.length ? `\nLESSONS FROM A REVIEWER OF EARLIER APPLICATIONS (apply any that bear on what to show, what to cut, or what goes first):\n- ${lessons.join("\n- ")}\n` : ""}${last ? `\nTHE LAST VERSION FOR THIS JOB, in order:\n${last.sections.map((s) => `${s.heading}\n${s.entries.map((e) => `  ${clean(e.title)}\n${e.bullets.map((b) => `    ${b}`).join("\n")}`).join("\n")}`).join("\n")}\nStart from that version. Change it where a lesson calls for it, and leave the rest as it was.\n` : ""}
 THE RESUME:
 ${listing}`,
   });
@@ -93,6 +126,8 @@ ${listing}`,
     }
   }
   const sections = chosen.length ? chosen : r.sections;
+  const changes = last ? diffResume(last.sections, sections) : undefined;
+  versions.set(posting.id, { sections, changes });
   const f = profile.prefs.facts;
   const strip = (v?: string) => (v ?? "").replace(/^[A-Za-z ]+:\s*/, "");
   const contact = [profile.prefs.email, strip(f.phone), strip(f.linkedin).replace(/^https?:\/\/(www\.)?/, ""), strip(f.github).replace(/^https?:\/\//, "")].filter(Boolean).join("  |  ");

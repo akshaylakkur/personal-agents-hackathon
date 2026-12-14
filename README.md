@@ -2,7 +2,7 @@
 
 [![One-minute demo: Groundwork reads a resume, searches LinkedIn, fills in an application, then does better the second time](docs/demo.gif)](docs/demo.mp4)
 
-*A real run cut to one minute, with a made-up PhD student. Sped-up parts are labelled, the job was chosen in advance, and nothing was submitted. [Watch it in full quality](docs/demo.mp4).*
+*A real run cut to one minute, with a made-up PhD student. Sped-up parts are labelled and nothing was submitted. In this recording the job was chosen in advance; since then, the agent applies to a job it finds. [Watch it in full quality](docs/demo.mp4).*
 
 A job-hunting agent that only says what your resume can back up, and stops before it submits.
 
@@ -43,25 +43,42 @@ that aren't true.
 A round takes two to three minutes, and most of that is the form. When a field won't take an answer the usual
 way, the agent looks at the page and uses the mouse (`lib/job/hand.ts`).
 
-It skips sites that make you create an account, and never uses LinkedIn's Easy Apply, which would submit from
-your account.
+It applies to the best job it found that has a form it can fill. If none does, it searches once more, then uses a
+backup job set before the run, and says so on screen. It skips sites that make you create an account, and never uses LinkedIn's Easy
+Apply, which would submit from your account.
 
 ## How it improves, and how we measure it
 
+Each lesson goes into the next round's work, and nowhere else. Your own resume file is never edited.
+
+| Lessons about | Change in the next round |
+| --- | --- |
+| Finding jobs | The search it types, which postings it opens, and how it judges them |
+| Writing | The cover letter, and which of your resume entries and lines go on the tailored resume, in what order |
+| Forms | How it answers the employer's questions |
+
+After each round it texts you what it learned. After round 2 it also texts what it changed, such as which resume
+entries it added or took out, and whether each score got better, worse or stayed the same. Code works out that
+comparison, so a drop is reported like a gain. `lib/job/recap.ts`
+
 Lessons are scored by something other than the agent that wrote the work.
 
-**In the demo.** Both rounds fill in the same form, a research internship at Together AI chosen in advance, so
-the form scores can be compared. These are our last three full runs, each starting with no lessons:
+**In the demo.** Round 1 applies to a job the search found. Round 2 fills in that same form again, so the form
+scores can be compared. Each run starts with no lessons:
 
-| Run | Form, round 1 | Form, round 2 | Suitable jobs, round 1 | Suitable jobs, round 2 |
-| --- | --- | --- | --- | --- |
-| 1 | 17 of 18 | 18 of 18 | 5 of 6 | 5 of 8 |
-| 2 | 18 of 18 | 18 of 18 | 3 of 6 | 5 of 6 |
-| 3 (the video) | 17 of 18 | 18 of 18 | 2 of 6 | 3 of 3 |
+| Run | Job | Form, round 1 | Form, round 2 | Suitable jobs, round 1 | Suitable jobs, round 2 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Together AI, chosen in advance | 17 of 18 | 18 of 18 | 5 of 6 | 5 of 8 |
+| 2 | Together AI, chosen in advance | 18 of 18 | 18 of 18 | 3 of 6 | 5 of 6 |
+| 3 (the video) | Together AI, chosen in advance | 17 of 18 | 18 of 18 | 2 of 6 | 3 of 3 |
+| 4 | OpusClip, found by the agent | 8 of 10 | 8 of 10 | 1 of 3 | 3 of 6 |
+| 5 | Together AI, the backup: round 1's search read no jobs | 18 of 18 | 17 of 18 | none opened | 2 of 3 |
 
-The miss was the expected graduation date, where the form wanted a range rather than a date. These are small
-numbers, and the search score moves with whatever LinkedIn returns: it fell in run 1. The form score counts required
-questions plus the optional ones it answered. Demographic questions are left out because it never answers them.
+The misses at Together AI were the expected graduation date, where the form wanted a range rather than a date. Run
+4 counted part of a disability self-identification form as missed; the agent now leaves those questions alone and
+doesn't count them. These are small numbers, and the search score moves with whatever LinkedIn returns: it fell in
+run 1, and the form score fell in run 5. Lessons began shaping the tailored resume after these runs. The form score
+counts the questions it answered, required ones it couldn't, and (since run 4) answers the form rejected.
 
 **In the writing eval.** `npm run eval:drafts -- 2 --fresh` runs the writer over 20 fictional postings in
 `eval/postings.json` (14 to learn from, 6 held out) with eligibility traps. It scores the apply or decline
@@ -111,8 +128,7 @@ npm run linkedin-login   # in a second terminal: sign in to LinkedIn once, at ht
 ```
 
 Then open http://localhost:3000, add a resume and start. What you enter is saved in `PersonalInfo/`, which git
-ignores. To apply to whatever the search finds instead of the job chosen in advance, set `DEMO_POSTING=` (empty)
-before `npm run dev`.
+ignores. To run without the backup job, set `DEMO_POSTING=` (empty) before `npm run dev`.
 
 Other ways to run it:
 
